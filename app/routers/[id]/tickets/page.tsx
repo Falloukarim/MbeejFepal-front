@@ -307,9 +307,12 @@ export default function TicketsPage() {
                             <Clock className="w-3 h-3" /> {formatDuration(p.duration_minutes)}
                           </span>
                           <span>·</span>
-                          <span className="inline-flex items-center gap-1">
-                            <Smartphone className="w-3 h-3" /> {p.max_devices}
-                          </span>
+                              <span
+  className="inline-flex items-center gap-1"
+  title="Ce forfait génère N codes — 1 code = 1 appareil"
+>
+  <Ticket className="w-3 h-3" /> {p.max_devices} code{p.max_devices > 1 ? 's' : ''}
+</span>
                         </div>
                       </div>
                       <div
@@ -359,6 +362,9 @@ export default function TicketsPage() {
                     <Plus className="w-4 h-4" />
                   </button>
                 </div>
+                  <p className="text-[11px] text-gray-500 mt-2">
+  💡 Chaque code est valable pour <strong className="text-gray-300">1 appareil</strong>.
+</p>
                 {quantity > 1 && whatsappNumber && (
                   <p className="text-[11px] text-gray-500 mt-2">
                     Les {quantity} codes seront regroupés dans un seul message WhatsApp.

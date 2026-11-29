@@ -294,9 +294,12 @@ export default function RouterProfilesPage() {
                       {profile.bandwidth_limit}
                     </span>
                   )}
-                  <span className="rounded-md bg-white/5 px-2 py-1 text-[11px] font-medium text-neutral-300 ring-1 ring-white/5">
-                    {profile.max_devices} appareil{profile.max_devices > 1 ? 's' : ''}
-                  </span>
+                   <span
+  className="rounded-md bg-white/5 px-2 py-1 text-[11px] font-medium text-neutral-300 ring-1 ring-white/5"
+  title="Nombre de codes générés par achat — 1 code = 1 appareil"
+>
+  {profile.max_devices} code{profile.max_devices > 1 ? 's' : ''}
+</span>
                 </div>
 
                 <div className="grid grid-cols-2 gap-2 border-t border-neutral-800/60 pt-4">
