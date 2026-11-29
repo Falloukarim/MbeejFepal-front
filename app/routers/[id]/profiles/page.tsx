@@ -7,7 +7,7 @@ import { getProfiles, deleteProfile, getRouter, type HotspotProfile, type Router
 import Link from 'next/link';
 import toast from 'react-hot-toast';
 import ConfirmModal from '@/components/ui/ConfirmModal';
-import GrantAccessModal from '@/components/GrantAccessModal'; 
+import GrantAccessModal from '@/components/GrantAccessModal';
 import { useSubscription } from '@/app/context/SubscriptionContext';
 import { LoadingSpinner } from '@/components/LoadingSpinner';
 
@@ -31,7 +31,10 @@ const formatAmount = (price: number) => (price ?? 0).toLocaleString('fr-FR');
 export default function RouterProfilesPage() {
   const params = useParams();
   const router = useRouter();
-  const routerId = params.id ? parseInt(params.id as string) : null;
+
+  // ✅ Fix : NaN guard (identique à tickets/page.tsx)
+  const rawId = params?.id ? parseInt(params.id as string, 10) : NaN;
+  const routerId = Number.isFinite(rawId) ? rawId : null;
 
   const [profiles, setProfiles] = useState<HotspotProfile[]>([]);
   const [currentRouter, setCurrentRouter] = useState<Router | null>(null);
@@ -39,7 +42,7 @@ export default function RouterProfilesPage() {
   const [filter, setFilter] = useState<Filter>('all');
   const [toDelete, setToDelete] = useState<HotspotProfile | null>(null);
   const [deleting, setDeleting] = useState(false);
-  const [showGrantModal, setShowGrantModal] = useState(false); // ✅ NOUVEAU
+  const [showGrantModal, setShowGrantModal] = useState(false);
 
   const { status: subscriptionStatus } = useSubscription();
   const canWrite = subscriptionStatus?.active ?? false;
@@ -54,16 +57,16 @@ export default function RouterProfilesPage() {
   };
 
   const openGrantModal = () => {
-  if (!routerId) {
-    toast.error('Routeur introuvable.');
-    return;
-  }
-  if (!canWrite) {
-    toast.error('Renouvelez votre abonnement pour accorder un accès.');
-    return;
-  }
-  setShowGrantModal(true);
-};
+    if (!routerId) {
+      toast.error('Routeur introuvable.');
+      return;
+    }
+    if (!canWrite) {
+      toast.error('Renouvelez votre abonnement pour accorder un accès.');
+      return;
+    }
+    setShowGrantModal(true);
+  };
 
   useEffect(() => {
     if (!routerId) return;
@@ -72,10 +75,11 @@ export default function RouterProfilesPage() {
   }, [routerId]);
 
   const loadData = async () => {
+    if (!routerId) return;
     try {
       const [routerData, profilesData] = await Promise.all([
-        getRouter(routerId!),
-        getProfiles(routerId!),
+        getRouter(routerId),
+        getProfiles(routerId),
       ]);
 
       const adaptedRouter: Router = {
@@ -120,8 +124,11 @@ export default function RouterProfilesPage() {
       toast.success('Forfait supprimé');
       setToDelete(null);
       loadData();
-    } catch { toast.error('Erreur lors de la suppression'); }
-    finally { setDeleting(false); }
+    } catch {
+      toast.error('Erreur lors de la suppression');
+    } finally {
+      setDeleting(false);
+    }
   };
 
   const requestDelete = (profile: HotspotProfile) => {
@@ -183,7 +190,6 @@ export default function RouterProfilesPage() {
           </div>
 
           <div className="flex shrink-0 items-center gap-2">
-            {/* ✅ NOUVEAU : accès direct par MAC */}
             <button
               onClick={openGrantModal}
               className={`rounded-xl px-3 py-2 text-xs font-bold transition-all sm:px-4 sm:text-sm ${
@@ -215,8 +221,8 @@ export default function RouterProfilesPage() {
         {profiles.length > 0 && (
           <div className="mb-6 grid grid-cols-3 gap-3">
             {[
-              { label: 'Total',    value: stats.total,    color: 'text-white' },
-              { label: 'Actifs',   value: stats.active,   color: 'text-green-400' },
+              { label: 'Total', value: stats.total, color: 'text-white' },
+              { label: 'Actifs', value: stats.active, color: 'text-green-400' },
               { label: 'Inactifs', value: stats.inactive, color: 'text-neutral-400' },
             ].map((s) => (
               <div key={s.label} className="rounded-xl border border-neutral-800/80 bg-[#111] px-4 py-3">
@@ -357,7 +363,6 @@ export default function RouterProfilesPage() {
         </div>
       </div>
 
-      {/* Bouton flottant mobile : bloqué aussi */}
       {profiles.length > 0 && (
         <Link
           href={canWrite ? `/profiles/new?router_id=${routerId}` : '#'}
@@ -385,16 +390,15 @@ export default function RouterProfilesPage() {
         isLoading={deleting}
       />
 
-      {/* ✅ NOUVEAU */}
       {routerId !== null && (
-  <GrantAccessModal
-    routerId={routerId}
-    profiles={profiles}
-    isOpen={showGrantModal}
-    onClose={() => setShowGrantModal(false)}
-    onSuccess={loadData}
-  />
-)}
+        <GrantAccessModal
+          routerId={routerId}
+          profiles={profiles}
+          isOpen={showGrantModal}
+          onClose={() => setShowGrantModal(false)}
+          onSuccess={loadData}
+        />
+      )}
     </Layout>
   );
 }

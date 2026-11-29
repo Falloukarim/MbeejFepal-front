@@ -60,6 +60,8 @@ const formatDateShort = (iso: string): string => {
   }
 };
 
+const MAX_QUANTITY = 50;
+
 // ──────────────────────────────────────────────────────────
 // Composant
 // ──────────────────────────────────────────────────────────
@@ -67,15 +69,17 @@ const formatDateShort = (iso: string): string => {
 export default function TicketsPage() {
   const params = useParams();
   const router = useRouter();
-  const routerId = params.id ? parseInt(params.id as string) : null;
+
+  // ✅ Fix : parseInt('foo') → NaN, mais Number.isFinite évite NaN/undefined
+  const rawId = params?.id ? parseInt(params.id as string, 10) : NaN;
+  const routerId = Number.isFinite(rawId) ? rawId : null;
 
   const [routerData, setRouterData] = useState<Router | null>(null);
   const [profiles, setProfiles] = useState<HotspotProfile[]>([]);
   const [tickets, setTickets] = useState<TicketSummary[]>([]);
   const [loading, setLoading] = useState(true);
   const [selectedProfileId, setSelectedProfileId] = useState<number | null>(null);
-  const [customDays, setCustomDays] = useState(0);
-  const [customHours, setCustomHours] = useState(0);
+  const [quantity, setQuantity] = useState(1);
   const [whatsappNumber, setWhatsappNumber] = useState('');
   const [generating, setGenerating] = useState(false);
   const [result, setResult] = useState<ManualTicketResult | null>(null);
@@ -142,16 +146,6 @@ export default function TicketsPage() {
     [profiles, selectedProfileId]
   );
 
-  // Pré-remplir jours/heures quand on change de forfait
-  useEffect(() => {
-    if (!selectedProfile) return;
-    setCustomDays(Math.floor(selectedProfile.duration_minutes / 1440));
-    setCustomHours(Math.floor((selectedProfile.duration_minutes % 1440) / 60));
-  }, [selectedProfileId, selectedProfile]);
-
-  const totalMinutes = customDays * 1440 + customHours * 60;
-  const effectiveMinutes = totalMinutes > 0 ? totalMinutes : (selectedProfile?.duration_minutes ?? 0);
-
   // ──────────────────────────────────────────────────────
   // Actions
   // ──────────────────────────────────────────────────────
@@ -170,23 +164,20 @@ export default function TicketsPage() {
       toast.error('Sélectionnez un forfait');
       return;
     }
-    if (totalMinutes <= 0) {
-      toast.error('Définissez une durée (jours ou heures)');
-      return;
-    }
 
     setGenerating(true);
     setResult(null);
     try {
+      // duration_minutes = 0 → le backend utilise la durée du profil
       const res = await generateManualTicket(
         routerId,
         selectedProfileId,
         whatsappNumber.trim(),
-        totalMinutes,
+        0,
+        quantity,
       );
       setResult(res);
-      toast.success('Ticket généré !');
-      // Rafraîchir l'historique
+      toast.success(res.count > 1 ? `${res.count} tickets générés !` : 'Ticket généré !');
       await refreshTickets();
     } catch (error: any) {
       const data = error?.response?.data;
@@ -198,11 +189,23 @@ export default function TicketsPage() {
   };
 
   const copyCode = async (code: string) => {
+    if (!code) return;
     try {
       await navigator.clipboard.writeText(code);
       setCopiedCode(code);
       toast.success('Code copié !');
       setTimeout(() => setCopiedCode(null), 2000);
+    } catch {
+      toast.error('Impossible de copier');
+    }
+  };
+
+  const copyAllCodes = async () => {
+    if (!result || result.tickets.length === 0) return;
+    const all = result.tickets.map((t) => t.short_code).join('\n');
+    try {
+      await navigator.clipboard.writeText(all);
+      toast.success(`${result.count} code${result.count > 1 ? 's' : ''} copié${result.count > 1 ? 's' : ''} !`);
     } catch {
       toast.error('Impossible de copier');
     }
@@ -216,13 +219,6 @@ export default function TicketsPage() {
     window.open(result.whatsapp_url, '_blank');
   };
 
-  const adjustDays = (delta: number) => {
-    setCustomDays((v) => Math.max(0, Math.min(365, v + delta)));
-  };
-  const adjustHours = (delta: number) => {
-    setCustomHours((v) => Math.max(0, Math.min(23, v + delta)));
-  };
-
   if (loading) {
     return (
       <Layout>
@@ -230,6 +226,8 @@ export default function TicketsPage() {
       </Layout>
     );
   }
+
+  const singleTicket = result && result.count === 1 ? result.tickets[0] : null;
 
   return (
     <Layout>
@@ -330,6 +328,49 @@ export default function TicketsPage() {
                 </div>
               )}
 
+              {/* Quantité */}
+              <div className="mt-4">
+                <label className="block text-xs font-semibold uppercase tracking-wider text-gray-500 mb-2">
+                  Nombre de tickets
+                </label>
+                <div className="flex items-center gap-3">
+                  <button
+                    type="button"
+                    onClick={() => setQuantity((v) => Math.max(1, v - 1))}
+                    disabled={quantity <= 1}
+                    className="w-10 h-10 rounded-xl bg-white/5 border border-white/10 text-white hover:bg-white/10 disabled:opacity-30 flex items-center justify-center transition active:scale-90"
+                    aria-label="Diminuer"
+                  >
+                    <Minus className="w-4 h-4" />
+                  </button>
+                  <div className="flex-1 h-10 rounded-xl bg-white/5 border border-white/10 flex items-center justify-center gap-1.5">
+                    <span className="text-white font-bold tabular-nums">{quantity}</span>
+                    <span className="text-gray-500 text-xs">
+                      ticket{quantity > 1 ? 's' : ''}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setQuantity((v) => Math.min(MAX_QUANTITY, v + 1))}
+                    disabled={quantity >= MAX_QUANTITY}
+                    className="w-10 h-10 rounded-xl bg-white/5 border border-white/10 text-white hover:bg-white/10 disabled:opacity-30 flex items-center justify-center transition active:scale-90"
+                    aria-label="Augmenter"
+                  >
+                    <Plus className="w-4 h-4" />
+                  </button>
+                </div>
+                {quantity > 1 && whatsappNumber && (
+                  <p className="text-[11px] text-gray-500 mt-2">
+                    Les {quantity} codes seront regroupés dans un seul message WhatsApp.
+                  </p>
+                )}
+                {quantity > 1 && !whatsappNumber && (
+                  <p className="text-[11px] text-gray-500 mt-2">
+                    💡 Renseignez un numéro pour envoyer les {quantity} codes en un clic.
+                  </p>
+                )}
+              </div>
+
               {/* WhatsApp */}
               <div className="mt-4">
                 <label className="block text-xs font-semibold uppercase tracking-wider text-gray-500 mb-2">
@@ -351,7 +392,7 @@ export default function TicketsPage() {
 
               <button
                 onClick={handleGenerate}
-                disabled={generating || !selectedProfileId || totalMinutes <= 0}
+                disabled={generating || !selectedProfileId}
                 className="mt-5 w-full h-14 rounded-xl bg-gradient-to-r from-amber-500 to-orange-600 text-white font-bold shadow-lg shadow-amber-600/20 transition active:scale-[0.98] disabled:opacity-50 flex items-center justify-center gap-2"
               >
                 {generating ? (
@@ -362,13 +403,13 @@ export default function TicketsPage() {
                 ) : (
                   <>
                     <Ticket className="w-5 h-5" />
-                    Générer le ticket
+                    Générer {quantity > 1 ? `${quantity} tickets` : 'le ticket'}
                   </>
                 )}
               </button>
             </section>
 
-            {/* Résultat */}
+            {/* ────────────── Résultat ────────────── */}
             {result && (
               <section className="rounded-2xl border-2 border-green-500/30 bg-green-500/5 p-5 sm:p-6">
                 <div className="flex items-center gap-2 mb-4">
@@ -376,20 +417,55 @@ export default function TicketsPage() {
                     <Check className="w-5 h-5" />
                   </div>
                   <div>
-                    <h2 className="text-base font-bold text-white">Ticket généré</h2>
+                    <h2 className="text-base font-bold text-white">
+                      {result.count === 1 ? 'Ticket généré' : `${result.count} tickets générés`}
+                    </h2>
                     <p className="text-xs text-gray-400">Prêt à être envoyé</p>
                   </div>
                 </div>
 
-                <div className="rounded-xl border-2 border-dashed border-amber-500/40 bg-amber-500/10 p-4 text-center mb-4">
-                  <p className="text-[10px] uppercase tracking-wider text-gray-400 font-bold mb-2">
-                    Code d'accès
-                  </p>
-                  <p className="text-3xl sm:text-4xl font-black tracking-[0.3em] text-amber-400 font-mono">
-                    {result.short_code}
-                  </p>
-                </div>
+                {/* Bloc code(s) */}
+                {singleTicket ? (
+                  <div className="rounded-xl border-2 border-dashed border-amber-500/40 bg-amber-500/10 p-4 text-center mb-4">
+                    <p className="text-[10px] uppercase tracking-wider text-gray-400 font-bold mb-2">
+                      Code d'accès
+                    </p>
+                    <p className="text-3xl sm:text-4xl font-black tracking-[0.3em] text-amber-400 font-mono">
+                      {singleTicket.short_code}
+                    </p>
+                  </div>
+                ) : (
+                  <div className="mb-4">
+                    <div className="flex items-center justify-between mb-2">
+                      <p className="text-[10px] uppercase tracking-wider text-gray-400 font-bold">
+                        {result.count} codes — cliquez pour copier
+                      </p>
+                      <button
+                        onClick={copyAllCodes}
+                        className="text-[10px] text-amber-400 hover:text-amber-300 font-bold flex items-center gap-1"
+                      >
+                        <Copy className="w-3 h-3" /> Tout copier
+                      </button>
+                    </div>
+                    <div className="grid grid-cols-2 gap-2 max-h-56 overflow-y-auto pr-1">
+                      {result.tickets.map((t) => (
+                        <button
+                          key={t.id}
+                          onClick={() => copyCode(t.short_code)}
+                          className={`rounded-lg border px-3 py-2 font-mono text-sm font-bold transition ${
+                            copiedCode === t.short_code
+                              ? 'bg-green-500/15 border-green-500/40 text-green-400'
+                              : 'bg-amber-500/10 border-amber-500/30 text-amber-400 hover:bg-amber-500/20'
+                          }`}
+                        >
+                          {copiedCode === t.short_code ? '✓ Copié' : t.short_code}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
 
+                {/* Forfait / durée */}
                 <div className="grid grid-cols-2 gap-2 text-sm mb-4">
                   <div className="rounded-lg bg-white/5 px-3 py-2">
                     <p className="text-[10px] uppercase tracking-wider text-gray-500 font-bold">Forfait</p>
@@ -405,25 +481,28 @@ export default function TicketsPage() {
                   </div>
                 </div>
 
+                {/* Actions */}
                 <div className="grid grid-cols-2 gap-2">
                   <button
-                    onClick={() => copyCode(result.short_code)}
+                    onClick={singleTicket ? () => copyCode(singleTicket.short_code) : copyAllCodes}
                     className="h-12 rounded-xl bg-white/5 border border-white/10 text-white font-semibold text-sm transition active:scale-95 flex items-center justify-center gap-2 hover:bg-white/10"
                   >
-                    {copiedCode === result.short_code ? (
+                    {singleTicket && copiedCode === singleTicket.short_code ? (
                       <>
                         <Check className="w-4 h-4 text-green-400" /> Copié
                       </>
                     ) : (
                       <>
-                        <Copy className="w-4 h-4" /> Copier
+                        <Copy className="w-4 h-4" />
+                        {result.count > 1 ? 'Tout copier' : 'Copier'}
                       </>
                     )}
                   </button>
                   <button
                     onClick={openWhatsApp}
                     disabled={!result.whatsapp_url}
-                    className="h-12 rounded-xl bg-[#25D366] hover:bg-[#20BD5A] text-white font-semibold text-sm transition active:scale-95 flex items-center justify-center gap-2 disabled:opacity-40"
+                    className="h-12 rounded-xl bg-[#25D366] hover:bg-[#20BD5A] text-white font-semibold text-sm transition active:scale-95 flex items-center justify-center gap-2 disabled:opacity-40 disabled:cursor-not-allowed"
+                    title={!result.whatsapp_url ? 'Renseignez un numéro WhatsApp' : ''}
                   >
                     <Send className="w-4 h-4" /> WhatsApp
                   </button>

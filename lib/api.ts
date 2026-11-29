@@ -512,11 +512,21 @@ export const deletePPPUser = async (userId: number) => {
   await api.delete(`/api/pppoe/users/${userId}`);
 };
 
-export interface ManualTicketResult {
+// ==========================================
+// TICKETS MANUELS
+// ==========================================
+export interface TicketItem {
   id: number;
   short_code: string;
   expires_at: string;
   max_devices: number;
+}
+
+// ⚠️ MATCHE EXACTEMENT LA RÉPONSE BACKEND (POST /api/routers/{id}/tickets)
+export interface ManualTicketResult {
+  batch_id: string | null;
+  tickets: TicketItem[];
+  count: number;
   profile_id: number;
   profile_name: string;
   duration_minutes: number;
@@ -528,6 +538,7 @@ export const generateManualTicket = async (
   profileId: number,
   whatsappNumber?: string,
   durationMinutes?: number,
+  quantity: number = 1,
 ): Promise<ManualTicketResult> => {
   const response = await api.post<ManualTicketResult>(
     `/api/routers/${routerId}/tickets`,
@@ -535,6 +546,7 @@ export const generateManualTicket = async (
       profile_id: profileId,
       whatsapp_number: whatsappNumber || '',
       duration_minutes: durationMinutes || 0,
+      quantity,
     }
   );
   return response.data;
@@ -551,12 +563,16 @@ export interface TicketSummary {
   expires_at: string;
   is_active: boolean;
   is_used: boolean;
+  batch_id?: string | null;
+  switch_count?: number;
+  last_mac?: string | null;
 }
 
 export const listRouterTickets = async (routerId: number): Promise<TicketSummary[]> => {
   const response = await api.get<TicketSummary[]>(`/api/routers/${routerId}/tickets`);
   return response.data;
 };
+
 export async function grantAccessByMAC(
   routerId: number,
   data: { mac_address: string; profile_id: number; duration_minutes?: number }
