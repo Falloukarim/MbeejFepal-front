@@ -11,7 +11,7 @@ import { primaryNav, isActivePath, pageTitle, BrandMark } from './navigation';
 
 /* ─── AJOUT ─────────────────────────────────────────────────────────── */
 const WHATSAPP_GROUP_URL =
-  process.env.NEXT_PUBLIC_WHATSAPP_GROUP_URL ?? 'https://chat.whatsapp.com/REMPLACER_ICI';
+  process.env.NEXT_PUBLIC_WHATSAPP_GROUP_URL ?? 'https://chat.whatsapp.com/J6gLGp6wrPTCdZoTQ4Or4Y';
 
 // Icône WhatsApp officielle (lucide-react n'en a pas)
 function WhatsAppIcon({ className = 'w-5 h-5' }: { className?: string }) {
