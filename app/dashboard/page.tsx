@@ -9,12 +9,13 @@ import {
   getProfiles,
   getWallet,
   getMySessions,
+  getMe,
   type Router,
   type HotspotProfile,
   type Wallet,
-  type Session
+  type Session,
+  type User
 } from '@/lib/api';
-import { isAdmin } from '@/lib/auth';
 import {
   Router as RouterIcon,
   Tag,
@@ -27,6 +28,7 @@ import {
   ChevronRight,
   Smartphone,
   Plus,
+  Wrench,
 } from 'lucide-react';
 
 interface RouterWithStatus extends Router {
@@ -35,22 +37,26 @@ interface RouterWithStatus extends Router {
 }
 
 export default function DashboardPage() {
+  const [user, setUser] = useState<User | null>(null);
   const [routers, setRouters] = useState<RouterWithStatus[]>([]);
   const [profiles, setProfiles] = useState<HotspotProfile[]>([]);
   const [wallet, setWallet] = useState<Wallet | null>(null);
   const [sessions, setSessions] = useState<Session[]>([]);
   const [loading, setLoading] = useState(true);
-  const [admin, setAdmin] = useState(false);
 
   useEffect(() => {
     const fetchData = async () => {
       try {
-        // 1. Charger les routeurs
+        const userData = await getMe();
+        setUser(userData);
+        const isTech = userData.role === 'TECHNICIAN';
+        const isAdmin = userData.role === 'ADMIN'; // ✅ NOUVEAU
+
+        // 1. Charger les routeurs (accessible à tous)
         const routersData = await getRouters();
         const adaptedRouters = (routersData as any[])
           .map((item) => {
             const isOnline = item.WgConnected === true || item.wg_connected === true;
-
             let connectionStatus: 'online' | 'offline' | 'never_connected' = 'never_connected';
             let statusDisplay = 'Jamais connecté';
 
@@ -77,50 +83,60 @@ export default function DashboardPage() {
 
         setRouters(adaptedRouters);
 
-        // 2. Charger les profils (admin uniquement)
-        if (isAdmin()) {
-          setAdmin(true);
-          try {
-            const profilesData = await getProfiles();
-            const adaptedProfiles: HotspotProfile[] = (profilesData as any[])
-              .map((item: any): HotspotProfile => ({
-                id: item.id ?? item.ID,
-                router_id: item.router_id ?? item.RouterID,
-                profile_name: item.profile_name ?? item.ProfileName ?? 'Sans nom',
-                duration_minutes: item.duration_minutes ?? item.DurationMinutes ?? 0,
-                price: item.price ?? item.Price ?? 0,
-                currency: item.currency ?? item.Currency ?? 'XOF',
-                bandwidth_limit: item.bandwidth_limit ?? item.BandwidthLimit,
-                max_devices: item.max_devices ?? item.MaxDevices ?? 1,
-                is_active: item.is_active ?? item.IsActive ?? false,
-                created_at: item.created_at ?? item.CreatedAt,
-                updated_at: item.updated_at ?? item.UpdatedAt,
-              }))
-              .filter((profile) => profile.id);
-            setProfiles(adaptedProfiles);
-          } catch (error) {
-            console.error('❌ Erreur chargement profils admin:', error);
+        // 2. Charger le Wallet et les Profils globaux UNIQUEMENT si c'est un admin
+        if (isAdmin) {
+          const [walletData, profilesData] = await Promise.all([
+            getWallet().catch(() => null),
+            getProfiles().catch(() => []), // ✅ Autorisé car admin
+          ]);
+
+          if (walletData) {
+            const rawWallet = walletData as any;
+            setWallet({
+              id: rawWallet.ID || rawWallet.id,
+              user_id: rawWallet.UserID || rawWallet.user_id,
+              balance: rawWallet.Balance ?? rawWallet.balance,
+              currency: rawWallet.Currency || rawWallet.currency,
+              created_at: rawWallet.CreatedAt || rawWallet.created_at,
+              updated_at: rawWallet.UpdatedAt || rawWallet.updated_at
+            });
           }
+
+          if (profilesData) {
+            const adaptedProfiles: HotspotProfile[] = (profilesData as any[]).map((item: any) => ({
+              id: item.id ?? item.ID,
+              router_id: item.router_id ?? item.RouterID,
+              profile_name: item.profile_name ?? item.ProfileName ?? 'Sans nom',
+              duration_minutes: item.duration_minutes ?? item.DurationMinutes ?? 0,
+              price: item.price ?? item.Price ?? 0,
+              currency: item.currency ?? item.Currency ?? 'XOF',
+              bandwidth_limit: item.bandwidth_limit ?? item.BandwidthLimit,
+              max_devices: item.max_devices ?? item.MaxDevices ?? 1,
+              is_active: item.is_active ?? item.IsActive ?? false,
+              created_at: item.created_at ?? item.CreatedAt,
+              updated_at: item.updated_at ?? item.UpdatedAt,
+            })).filter((profile) => profile.id);
+            setProfiles(adaptedProfiles);
+          }
+        } else if (!isTech) {
+          // ✅ Pour un USER (patron), on charge juste le wallet (autorisé par RequireOwner)
+          const walletData = await getWallet().catch(() => null);
+          if (walletData) {
+            const rawWallet = walletData as any;
+            setWallet({
+              id: rawWallet.ID || rawWallet.id,
+              user_id: rawWallet.UserID || rawWallet.user_id,
+              balance: rawWallet.Balance ?? rawWallet.balance,
+              currency: rawWallet.Currency || rawWallet.currency,
+              created_at: rawWallet.CreatedAt || rawWallet.created_at,
+              updated_at: rawWallet.UpdatedAt || rawWallet.updated_at
+            });
+          }
+          // Note: On ne charge PAS getProfiles() pour un USER non-admin.
         }
 
-        // 3. Charger Wallet et Sessions
-        const [walletData, sessionsData] = await Promise.all([
-          getWallet().catch(() => null),
-          getMySessions().catch(() => []),
-        ]);
-
-        if (walletData) {
-          const rawWallet = walletData as any;
-          setWallet({
-            id: rawWallet.ID || rawWallet.id,
-            user_id: rawWallet.UserID || rawWallet.user_id,
-            balance: rawWallet.Balance ?? rawWallet.balance,
-            currency: rawWallet.Currency || rawWallet.currency,
-            created_at: rawWallet.CreatedAt || rawWallet.created_at,
-            updated_at: rawWallet.UpdatedAt || rawWallet.updated_at
-          });
-        }
-
+        // 3. Charger les sessions
+        const sessionsData = await getMySessions().catch(() => []);
         if (sessionsData && sessionsData.length > 0) {
           const adaptedSessions = (sessionsData as any[])
             .map((item: any) => ({
@@ -135,10 +151,7 @@ export default function DashboardPage() {
               created_at: item.created_at || item.CreatedAt,
               expires_at: item.expires_at || item.ExpiresAt
             }))
-            .filter(session => {
-              if (session.state !== 'ACTIVE') return false;
-              return new Date(session.expires_at) > new Date();
-            });
+            .filter(session => session.state === 'ACTIVE' && new Date(session.expires_at) > new Date());
           setSessions(adaptedSessions);
         }
 
@@ -159,7 +172,6 @@ export default function DashboardPage() {
     return { text: 'Jamais connecté', color: 'bg-amber-500', textColor: 'text-amber-400', tile: 'bg-white/5 border-white/10 text-gray-400' };
   };
 
-  // "Expire dans 2 h 15", "Expire dans 12 min"
   const expiresIn = (iso: string | undefined) => {
     if (!iso) return '';
     const ms = new Date(iso).getTime() - Date.now();
@@ -170,25 +182,34 @@ export default function DashboardPage() {
     if (h < 24) return `Expire dans ${h} h${min % 60 ? ` ${String(min % 60).padStart(2, '0')}` : ''}`;
     return `Expire dans ${Math.floor(h / 24)} j`;
   };
-if (loading) {
-  return (
-    <Layout>
-      <div className="flex items-center justify-center h-64">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-amber-500"></div>
-      </div>
-    </Layout>
-  );
-}
 
+  if (loading) {
+    return (
+      <Layout>
+        <div className="flex items-center justify-center h-64">
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-amber-500"></div>
+        </div>
+      </Layout>
+    );
+  }
+
+  const isTechnician = user?.role === 'TECHNICIAN';
+  const isAdmin = user?.role === 'ADMIN';
   const onlineCount = routers.filter((r) => r.connection_status === 'online').length;
   const activeSessions = sessions.filter((s) => s.state === 'ACTIVE');
   const currency = wallet?.currency || 'XOF';
 
-  const quickActions = [
-    { href: '/routers/new', label: 'Routeur', hint: 'Ajouter', icon: RouterIcon },
-    { href: '/profiles/new', label: 'Forfait', hint: 'Créer', icon: Tag },
-    { href: '/wallet', label: 'Wallet', hint: 'Revenus', icon: WalletIcon },
-  ];
+  const quickActions = isTechnician
+    ? [
+        { href: '/routers', label: 'Routeurs', hint: 'Gérer', icon: RouterIcon },
+        { href: '/pppoe', label: 'PPPoE', hint: 'Clients', icon: Wrench },
+        { href: '/sessions', label: 'Sessions', hint: 'Voir', icon: Clock },
+      ]
+    : [
+        { href: '/routers/new', label: 'Routeur', hint: 'Ajouter', icon: RouterIcon },
+        { href: '/profiles/new', label: 'Forfait', hint: 'Créer', icon: Tag },
+        { href: '/wallet', label: 'Wallet', hint: 'Revenus', icon: WalletIcon },
+      ];
 
   return (
     <Layout>
@@ -198,37 +219,39 @@ if (loading) {
       `}</style>
 
       <div className="relative z-10 max-w-3xl mx-auto px-4 pt-4 pb-10">
-        {/* En-tête */}
         <header className="mb-5">
           <div className="inline-flex items-center gap-2 bg-white/5 border border-white/10 text-amber-500 px-3.5 py-1.5 rounded-full text-[11px] font-bold tracking-wider mb-3">
-            <Activity className="w-3.5 h-3.5" /> TABLEAU DE BORD
+            <Activity className="w-3.5 h-3.5" /> 
+            {isTechnician ? 'ESPACE TECHNICIEN' : 'TABLEAU DE BORD'}
           </div>
         </header>
 
-        {/* Carte solde */}
-        <Link
-          href="/wallet"
-          className="db-rise group relative block overflow-hidden rounded-[32px] p-6 border border-amber-500/30 bg-gradient-to-br from-amber-500/25 via-gray-900 to-black shadow-2xl transition-all active:scale-[0.99]"
-        >
-          <div className="absolute -top-20 -right-20 w-64 h-64 rounded-full bg-amber-500/20 blur-3xl pointer-events-none" />
-          <div className="absolute -bottom-24 -left-16 w-56 h-56 rounded-full bg-orange-500/10 blur-3xl pointer-events-none" />
-          <div className="relative flex items-start justify-between">
-            <p className="text-[11px] uppercase tracking-widest text-gray-300 font-bold">Solde disponible</p>
-            <div className="w-11 h-11 rounded-2xl bg-white/10 border border-white/15 text-amber-400 flex items-center justify-center">
-              <WalletIcon className="w-5 h-5" />
+        {/* ✅ Affichage conditionnel du Wallet (uniquement Patron/Admin) */}
+        {!isTechnician && (
+          <Link
+            href="/wallet"
+            className="db-rise group relative block overflow-hidden rounded-[32px] p-6 border border-amber-500/30 bg-gradient-to-br from-amber-500/25 via-gray-900 to-black shadow-2xl transition-all active:scale-[0.99]"
+          >
+            <div className="absolute -top-20 -right-20 w-64 h-64 rounded-full bg-amber-500/20 blur-3xl pointer-events-none" />
+            <div className="absolute -bottom-24 -left-16 w-56 h-56 rounded-full bg-orange-500/10 blur-3xl pointer-events-none" />
+            <div className="relative flex items-start justify-between">
+              <p className="text-[11px] uppercase tracking-widest text-gray-300 font-bold">Solde disponible</p>
+              <div className="w-11 h-11 rounded-2xl bg-white/10 border border-white/15 text-amber-400 flex items-center justify-center">
+                <WalletIcon className="w-5 h-5" />
+              </div>
             </div>
-          </div>
-          <div className="relative mt-2 flex items-end gap-2">
-            <span className="text-5xl font-black tracking-tight text-white tabular-nums">{(wallet?.balance ?? 0).toLocaleString()}</span>
-            <span className="pb-1.5 text-lg font-semibold text-amber-300">{currency}</span>
-          </div>
-          <div className="relative mt-4 inline-flex items-center gap-1.5 text-sm font-bold text-amber-400">
-            Voir mon portefeuille <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-1" />
-          </div>
-        </Link>
+            <div className="relative mt-2 flex items-end gap-2">
+              <span className="text-5xl font-black tracking-tight text-white tabular-nums">{(wallet?.balance ?? 0).toLocaleString()}</span>
+              <span className="pb-1.5 text-lg font-semibold text-amber-300">{currency}</span>
+            </div>
+            <div className="relative mt-4 inline-flex items-center gap-1.5 text-sm font-bold text-amber-400">
+              Voir mon portefeuille <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-1" />
+            </div>
+          </Link>
+        )}
 
         {/* Statistiques */}
-        <div className={`grid gap-3 mt-3 ${admin ? 'grid-cols-3' : 'grid-cols-2'}`}>
+        <div className={`grid gap-3 ${isTechnician ? 'mt-0' : 'mt-3'} ${!isTechnician && profiles.length > 0 ? 'grid-cols-3' : 'grid-cols-2'}`}>
           <div className="db-rise rounded-[24px] bg-white/5 border border-white/10 p-4" style={{ animationDelay: '60ms' }}>
             <div className="w-9 h-9 rounded-xl bg-green-500/10 border border-green-500/20 text-green-400 flex items-center justify-center mb-2">
               <Wifi className="w-5 h-5" />
@@ -238,6 +261,7 @@ if (loading) {
             </p>
             <p className="text-[11px] uppercase tracking-widest text-gray-500 font-bold mt-1.5">Routeurs en ligne</p>
           </div>
+          
           <div className="db-rise rounded-[24px] bg-white/5 border border-white/10 p-4" style={{ animationDelay: '110ms' }}>
             <div className="w-9 h-9 rounded-xl bg-amber-500/10 border border-amber-500/20 text-amber-400 flex items-center justify-center mb-2">
               <Smartphone className="w-5 h-5" />
@@ -245,7 +269,9 @@ if (loading) {
             <p className="text-2xl font-black text-white tabular-nums leading-none">{activeSessions.length}</p>
             <p className="text-[11px] uppercase tracking-widest text-gray-500 font-bold mt-1.5">Sessions actives</p>
           </div>
-          {admin && (
+          
+          {/* Les profils ne s'affichent que pour l'admin (car on ne les a chargés que pour lui) */}
+          {isAdmin && profiles.length > 0 && (
             <div className="db-rise rounded-[24px] bg-white/5 border border-white/10 p-4" style={{ animationDelay: '160ms' }}>
               <div className="w-9 h-9 rounded-xl bg-white/5 border border-white/10 text-gray-300 flex items-center justify-center mb-2">
                 <Tag className="w-5 h-5" />
@@ -270,7 +296,7 @@ if (loading) {
               >
                 <div className="relative w-12 h-12 rounded-2xl bg-amber-500/10 border border-amber-500/20 text-amber-500 flex items-center justify-center mb-2.5">
                   <Icon className="w-6 h-6" />
-                  {i < 2 && (
+                  {!isTechnician && i < 2 && (
                     <span className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-amber-500 text-black flex items-center justify-center">
                       <Plus className="w-3 h-3" strokeWidth={3.5} />
                     </span>
@@ -300,9 +326,11 @@ if (loading) {
                 <RouterIcon className="w-7 h-7" />
               </div>
               <p className="font-bold text-white">Aucun routeur configuré</p>
-              <Link href="/routers/new" className="inline-flex items-center gap-1.5 mt-3 text-sm font-bold text-amber-500">
-                <Plus className="w-4 h-4" /> Ajouter un routeur
-              </Link>
+              {!isTechnician && (
+                <Link href="/routers/new" className="inline-flex items-center gap-1.5 mt-3 text-sm font-bold text-amber-500">
+                  <Plus className="w-4 h-4" /> Ajouter un routeur
+                </Link>
+              )}
             </div>
           ) : (
             <div className="rounded-[28px] bg-gradient-to-br from-gray-900 to-black border border-white/10 overflow-hidden divide-y divide-white/5 shadow-xl">

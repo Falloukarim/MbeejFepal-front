@@ -45,7 +45,6 @@ export default function Layout({ children }: LayoutProps) {
     fetchUser();
   }, [router]);
 
-  // Ferme le tiroir à chaque changement de page
   useEffect(() => {
     setIsSidebarOpen(false);
   }, [pathname]);
@@ -67,16 +66,14 @@ export default function Layout({ children }: LayoutProps) {
   }
 
   return (
-    // overflow-x-clip (et non overflow-hidden) pour que l'en-tête reste collé en haut
-    
     <div className="min-h-screen relative overflow-x-clip bg-[#0a0a0a] text-gray-100">
-            <SubscriptionBanner />
-      {/* Effets de fond (Lueur ambrée) */}
+      {/* ✅ On cache la bannière d'abonnement si c'est un technicien */}
+      {user?.role !== 'TECHNICIAN' && <SubscriptionBanner />}
+      
       <div className="fixed inset-0 pointer-events-none">
         <div className="absolute inset-0 bg-[radial-gradient(circle_at_0%_0%,rgba(217,119,6,0.15)_0%,transparent_50%),radial-gradient(circle_at_100%_100%,rgba(217,119,6,0.05)_0%,transparent_50%)]" />
       </div>
 
-      {/* Tiroir « Plus » : outils secondaires */}
       <Sidebar
         user={user}
         isOpen={isSidebarOpen}
@@ -85,8 +82,8 @@ export default function Layout({ children }: LayoutProps) {
 
       <div className="relative z-20 flex flex-col min-h-screen">
 
-        {/* Bandeau d'alerte abonnement */}
-        {isPastDue && (
+        {/* ✅ On cache le bandeau d'alerte de paiement en retard pour le technicien */}
+        {isPastDue && user?.role !== 'TECHNICIAN' && (
           <div className="bg-amber-500 text-black px-4 py-3 text-sm font-bold flex flex-col sm:flex-row items-center justify-center gap-2 shadow-lg z-50">
             <div className="flex items-center gap-2">
               <AlertTriangle className="w-5 h-5 animate-pulse" />
@@ -109,7 +106,6 @@ export default function Layout({ children }: LayoutProps) {
           user={user}
         />
 
-        {/* pb-28 : laisse la place à la barre du bas sur mobile */}
         <main className="w-full max-w-7xl mx-auto p-4 sm:p-8 pb-28 lg:pb-8 animate-[fadeIn_0.5s_ease-out] flex-1">
           {children}
         </main>
@@ -119,10 +115,11 @@ export default function Layout({ children }: LayoutProps) {
         </footer>
       </div>
 
-      {/* Barre d'onglets mobile */}
+      {/* ✅ On passe user à BottomNav */}
       <BottomNav
         onMenuClick={() => setIsSidebarOpen(!isSidebarOpen)}
         isMenuOpen={isSidebarOpen}
+        user={user}
       />
 
       <style jsx>{`

@@ -11,7 +11,8 @@ export interface User {
   name: string;
   email: string;
   phone: string;
-  role: 'ADMIN' | 'USER';
+  role: 'ADMIN' | 'USER' | 'TECHNICIAN'; 
+  owner_id?: string; // ✅ Ajout
   is_active: boolean;
   created_at: string;
   payout_phone?: string;
@@ -190,6 +191,8 @@ api.interceptors.request.use(
   (error) => Promise.reject(error)
 );
 
+// ... (imports et types inchangés)
+
 api.interceptors.response.use(
   (response) => response,
   (error: AxiosError<ApiError>) => {
@@ -200,9 +203,20 @@ api.interceptors.response.use(
         window.location.href = '/login';
       }
     } else if (error.response?.status === 402) {
-      if (typeof window !== 'undefined' && !window.location.pathname.includes('/subscription')) {
-        toast.error('Un abonnement actif est requis.');
-        window.location.href = '/subscription';
+      const data = error.response.data as any;
+      const message = data?.message || 'Un abonnement actif est requis.';
+      
+      // ✅ Si c'est un technicien, on affiche juste un toast (pas de redirection)
+      const isTechnicianError = message.includes("propriétaire");
+      
+      if (isTechnicianError) {
+        toast.error(message, { duration: 5000 });
+      } else {
+        // Pour le patron, on redirige vers la page d'abonnement
+        toast.error(message);
+        if (typeof window !== 'undefined' && !window.location.pathname.includes('/subscription')) {
+          window.location.href = '/subscription';
+        }
       }
     } else if (error.response?.status === 403) {
       const data = error.response.data as any;
@@ -595,3 +609,20 @@ export async function grantAccessByMAC(
   }
   return res.json();
 }
+export const getTechnicians = async () => {
+  const res = await api.get<User[]>('/api/technicians');
+  return res.data;
+};
+
+export const createTechnician = async (data: any) => {
+  const res = await api.post<User>('/api/technicians', data);
+  return res.data;
+};
+
+export const setTechnicianActive = async (id: string, active: boolean) => {
+  await api.put(`/api/technicians/${id}/active`, { active });
+};
+
+export const deleteTechnician = async (id: string) => {
+  await api.delete(`/api/technicians/${id}`);
+};

@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { useRouter } from 'next/navigation'; // ✅ NOUVEAU : Pour la redirection
 import Layout from '@/components/layout/Layout';
 import { useForm } from 'react-hook-form';
 import { getMe, updatePayoutInfo, type User } from '@/lib/api';
@@ -13,6 +14,7 @@ type SettingsForm = {
 };
 
 export default function SettingsPage() {
+  const router = useRouter(); // ✅ NOUVEAU
   const [user, setUser] = useState<User | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
@@ -25,6 +27,14 @@ export default function SettingsPage() {
     const fetchUser = async () => {
       try {
         const data = await getMe();
+        
+        // ✅ SÉCURITÉ : Si c'est un technicien, on le dégage
+        if (data.role === 'TECHNICIAN') {
+          toast.error("Accès réservé au propriétaire du compte.");
+          router.replace('/dashboard');
+          return;
+        }
+
         setUser(data);
         reset({
           payout_phone: data.payout_phone || '',
@@ -37,7 +47,7 @@ export default function SettingsPage() {
       }
     };
     fetchUser();
-  }, [reset]);
+  }, [reset, router]);
 
   const onSubmit = async (data: SettingsForm) => {
     setIsSaving(true);
@@ -63,7 +73,6 @@ export default function SettingsPage() {
 
   return (
     <Layout>
-      {/* ✅ CORRECTION ICI : text-white et text-gray-300 */}
       <div className="mb-8 max-w-2xl">
         <h1 className="text-3xl font-bold text-white">Paramètres</h1>
         <p className="text-gray-300 mt-2">Gérez vos informations de compte et de retrait</p>

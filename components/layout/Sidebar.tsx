@@ -6,7 +6,8 @@ import { usePathname, useRouter } from 'next/navigation';
 import toast from 'react-hot-toast';
 import { User } from '@/lib/api';
 import { X, ChevronRight, LogOut } from 'lucide-react';
-import { secondaryNav, adminNav, isActivePath, BrandMark, type NavItem } from './navigation';
+// ✅ Import du filtre
+import { secondaryNav, adminNav, isActivePath, BrandMark, filterNavByRole, type NavItem } from './navigation';
 
 interface SidebarProps {
   user: User | null;
@@ -14,9 +15,6 @@ interface SidebarProps {
   onClose: () => void;
 }
 
-// Tiroir « Plus » : feuille qui monte du bas sur mobile, panneau latéral sur ordinateur.
-// Il ne contient plus que les outils secondaires ; la navigation principale
-// est dans l'en-tête (ordinateur) et la barre du bas (mobile).
 export default function Sidebar({ user, isOpen, onClose }: SidebarProps) {
   const pathname = usePathname();
   const router = useRouter();
@@ -42,6 +40,11 @@ export default function Sidebar({ user, isOpen, onClose }: SidebarProps) {
   const displayName: string = u?.name || u?.full_name || u?.email || 'Mon compte';
   const initial = displayName.trim().charAt(0).toUpperCase() || 'M';
   const isAdminUser = user?.role === 'ADMIN';
+  const isTechnician = user?.role === 'TECHNICIAN';
+
+  // ✅ On filtre les menus
+  const allowedSecondaryNav = filterNavByRole(secondaryNav, user?.role);
+  const allowedAdminNav = filterNavByRole(adminNav, user?.role);
 
   const renderItem = (item: NavItem) => {
     const active = isActivePath(pathname, item.href);
@@ -75,7 +78,6 @@ export default function Sidebar({ user, isOpen, onClose }: SidebarProps) {
         @media (min-width: 1024px) { .sb-panel { animation-name: sb-left; } }
       `}</style>
 
-      {/* Fond (reste cliquable même quand la navigation est verrouillée) */}
       <div data-logout className="sb-fade fixed inset-0 z-50 bg-black/70 backdrop-blur-sm" onClick={onClose} />
 
       <aside
@@ -90,7 +92,6 @@ export default function Sidebar({ user, isOpen, onClose }: SidebarProps) {
         <div className="relative flex flex-col min-h-0 flex-1 px-5 pt-3 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
           <div className="mx-auto mb-3 h-1.5 w-10 rounded-full bg-white/15 lg:hidden" />
 
-          {/* En-tête du tiroir */}
           <div className="flex items-center justify-between mb-4">
             <div className="flex items-center gap-3">
               <span className="w-10 h-10 flex items-center justify-center rounded-xl bg-amber-500/10 border border-amber-500/20 text-amber-500">
@@ -111,20 +112,23 @@ export default function Sidebar({ user, isOpen, onClose }: SidebarProps) {
             </button>
           </div>
 
-          {/* Liens */}
           <div className="flex-1 min-h-0 overflow-y-auto -mx-1 px-1">
-            <h3 className="px-1 mb-2 text-[11px] font-bold uppercase tracking-widest text-gray-500">Outils</h3>
-            <div className="space-y-1.5">{secondaryNav.map(renderItem)}</div>
+            {/* ✅ Affichage conditionnel : seulement si le tableau n'est pas vide */}
+            {allowedSecondaryNav.length > 0 && (
+              <>
+                <h3 className="px-1 mb-2 text-[11px] font-bold uppercase tracking-widest text-gray-500">Outils</h3>
+                <div className="space-y-1.5">{allowedSecondaryNav.map(renderItem)}</div>
+              </>
+            )}
 
-            {isAdminUser && (
+            {allowedAdminNav.length > 0 && (
               <>
                 <h3 className="px-1 mt-5 mb-2 text-[11px] font-bold uppercase tracking-widest text-gray-500">Administration</h3>
-                <div className="space-y-1.5">{adminNav.map(renderItem)}</div>
+                <div className="space-y-1.5">{allowedAdminNav.map(renderItem)}</div>
               </>
             )}
           </div>
 
-          {/* Pied : profil + déconnexion */}
           <div className="mt-4 pt-4 border-t border-white/10">
             <div className="flex items-center gap-3">
               <span className="w-11 h-11 shrink-0 rounded-2xl bg-gradient-to-br from-amber-500 to-orange-600 text-white flex items-center justify-center font-extrabold">
@@ -132,7 +136,9 @@ export default function Sidebar({ user, isOpen, onClose }: SidebarProps) {
               </span>
               <div className="min-w-0 flex-1">
                 <p className="text-sm font-bold text-white truncate">{displayName}</p>
-                <p className="text-xs text-gray-500">{isAdminUser ? 'Administrateur' : 'Compte'}</p>
+                <p className="text-xs text-gray-500">
+                  {isAdminUser ? 'Administrateur' : isTechnician ? 'Technicien' : 'Compte'}
+                </p>
               </div>
               <button
                 data-logout
