@@ -107,6 +107,8 @@ export interface Session {
   mac_address: string;
   ip_address: string | null;
   state: 'CREATED' | 'ACTIVE' | 'EXPIRED' | 'TERMINATED';
+  client_name?: string | null;   // ✅ NOUVEAU
+  short_code?: string | null;
   created_at: string;
   expires_at: string;
 }
@@ -533,7 +535,9 @@ export interface TicketItem {
   id: number;
   short_code: string;
   expires_at: string;
-  max_devices: number;
+  max_devices: number; 
+  client_name?: string | null; // ✅ NOUVEAU
+
 }
 
 // ⚠️ MATCHE EXACTEMENT LA RÉPONSE BACKEND (POST /api/routers/{id}/tickets)
@@ -545,6 +549,8 @@ export interface ManualTicketResult {
   profile_name: string;
   duration_minutes: number;
   whatsapp_url: string;
+  client_name?: string | null; // ✅ NOUVEAU
+
 }
 
 export const generateManualTicket = async (
@@ -553,6 +559,7 @@ export const generateManualTicket = async (
   whatsappNumber?: string,
   durationMinutes?: number,
   quantity: number = 1,
+  clientName?: string, // ✅ NOUVEAU
 ): Promise<ManualTicketResult> => {
   const response = await api.post<ManualTicketResult>(
     `/api/routers/${routerId}/tickets`,
@@ -561,6 +568,7 @@ export const generateManualTicket = async (
       whatsapp_number: whatsappNumber || '',
       duration_minutes: durationMinutes || 0,
       quantity,
+      client_name: clientName?.trim() || undefined, // ✅ NOUVEAU
     }
   );
   return response.data;
@@ -580,6 +588,8 @@ export interface TicketSummary {
   batch_id?: string | null;
   switch_count?: number;
   last_mac?: string | null;
+  client_name?: string | null; // ✅ NOUVEAU
+
 }
 
 export const listRouterTickets = async (routerId: number): Promise<TicketSummary[]> => {

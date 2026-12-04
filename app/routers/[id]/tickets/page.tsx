@@ -27,6 +27,7 @@ import {
   History,
   Minus,
   Plus,
+  User, // ✅ NOUVEAU
 } from 'lucide-react';
 import { LoadingSpinner } from '@/components/LoadingSpinner';
 
@@ -81,6 +82,7 @@ export default function TicketsPage() {
   const [selectedProfileId, setSelectedProfileId] = useState<number | null>(null);
   const [quantity, setQuantity] = useState(1);
   const [whatsappNumber, setWhatsappNumber] = useState('');
+  const [clientName, setClientName] = useState(''); // ✅ NOUVEAU
   const [generating, setGenerating] = useState(false);
   const [result, setResult] = useState<ManualTicketResult | null>(null);
   const [copiedCode, setCopiedCode] = useState<string | null>(null);
@@ -175,6 +177,7 @@ export default function TicketsPage() {
         whatsappNumber.trim(),
         0,
         quantity,
+        clientName.trim() || undefined, // ✅ NOUVEAU
       );
       setResult(res);
       toast.success(res.count > 1 ? `${res.count} tickets générés !` : 'Ticket généré !');
@@ -307,12 +310,12 @@ export default function TicketsPage() {
                             <Clock className="w-3 h-3" /> {formatDuration(p.duration_minutes)}
                           </span>
                           <span>·</span>
-                              <span
-  className="inline-flex items-center gap-1"
-  title="Ce forfait génère N codes — 1 code = 1 appareil"
->
-  <Ticket className="w-3 h-3" /> {p.max_devices} code{p.max_devices > 1 ? 's' : ''}
-</span>
+                          <span
+                            className="inline-flex items-center gap-1"
+                            title="Ce forfait génère N codes — 1 code = 1 appareil"
+                          >
+                            <Ticket className="w-3 h-3" /> {p.max_devices} code{p.max_devices > 1 ? 's' : ''}
+                          </span>
                         </div>
                       </div>
                       <div
@@ -330,6 +333,29 @@ export default function TicketsPage() {
                   ))}
                 </div>
               )}
+
+              {/* ✅ NOUVEAU — Nom du client */}
+              <div className="mt-4">
+                <label className="block text-xs font-semibold uppercase tracking-wider text-gray-500 mb-2">
+                  Nom du client <span className="text-gray-600 font-normal">(optionnel)</span>
+                </label>
+                <div className="relative">
+                  <span className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-500 pointer-events-none">
+                    <User className="w-4 h-4" />
+                  </span>
+                  <input
+                    type="text"
+                    value={clientName}
+                    onChange={(e) => setClientName(e.target.value)}
+                    placeholder="Ex : Awa Diop"
+                    maxLength={255}
+                    className="w-full rounded-xl border border-white/10 bg-white/5 pl-11 pr-4 py-3 text-white placeholder-gray-600 outline-none transition focus:border-amber-500 focus:ring-2 focus:ring-amber-500"
+                  />
+                </div>
+                <p className="text-[11px] text-gray-500 mt-2">
+                  💡 Retrouvez ce ticket dans l'historique et sur la page sessions actives.
+                </p>
+              </div>
 
               {/* Quantité */}
               <div className="mt-4">
@@ -362,9 +388,9 @@ export default function TicketsPage() {
                     <Plus className="w-4 h-4" />
                   </button>
                 </div>
-                  <p className="text-[11px] text-gray-500 mt-2">
-  💡 Chaque code est valable pour <strong className="text-gray-300">1 appareil</strong>.
-</p>
+                <p className="text-[11px] text-gray-500 mt-2">
+                  💡 Chaque code est valable pour <strong className="text-gray-300">1 appareil</strong>.
+                </p>
                 {quantity > 1 && whatsappNumber && (
                   <p className="text-[11px] text-gray-500 mt-2">
                     Les {quantity} codes seront regroupés dans un seul message WhatsApp.
@@ -429,6 +455,14 @@ export default function TicketsPage() {
                     <p className="text-xs text-gray-400">Prêt à être envoyé</p>
                   </div>
                 </div>
+
+                {/* ✅ NOUVEAU — Nom du client (résultat) */}
+                {result.client_name && (
+                  <div className="mb-4 inline-flex items-center gap-1.5 rounded-full bg-amber-500/10 border border-amber-500/30 px-3 py-1 text-xs font-semibold text-amber-400">
+                    <User className="w-3.5 h-3.5" />
+                    {result.client_name}
+                  </div>
+                )}
 
                 {/* Bloc code(s) */}
                 {singleTicket ? (
@@ -577,6 +611,15 @@ export default function TicketsPage() {
                               </span>
                             )}
                           </div>
+
+                          {/* ✅ NOUVEAU — Nom du client (historique) */}
+                          {t.client_name && (
+                            <p className="mt-1 inline-flex items-center gap-1 text-xs font-semibold text-amber-400/80 truncate">
+                              <User className="w-3 h-3 shrink-0" />
+                              {t.client_name}
+                            </p>
+                          )}
+
                           <p className="text-xs text-gray-400 mt-1 truncate">
                             {t.profile_name} · {formatDuration(t.duration_minutes)} · {t.max_devices} appareil{t.max_devices > 1 ? 's' : ''}
                           </p>

@@ -16,6 +16,8 @@ interface Session {
   state: string;
   created_at: string;
   expires_at: string;
+  client_name?: string | null; // ✅ NOUVEAU
+  short_code?: string | null;  // ✅ NOUVEAU
 }
 
 type Filter = 'all' | 'active' | 'past';
@@ -74,18 +76,20 @@ export default function SessionsPage() {
         });
         setRouters(routerMap);
 
-                 const adaptedSessions: Session[] = (Array.isArray(sessionsData) ? sessionsData : [])
+        const adaptedSessions: Session[] = (Array.isArray(sessionsData) ? sessionsData : [])
           .map((item: any) => ({
             id: item.id ?? item.ID,
-            zone_code: null, // ⚠️ pas dans le DTO — null fixe
+            zone_code: null,
             users_id: item.user_id ?? item.UsersID ?? item.UserID ?? '',
             router_id: item.router_id ?? item.RouterID,
             hotspot_id: item.hotspot_id ?? item.HotspotID,
             mac_address: item.mac_address ?? item.MacAddress ?? '',
-            ip_address: null, // ⚠️ pas dans le DTO — null fixe
+            ip_address: null,
             state: item.state ?? item.State ?? 'CREATED',
             created_at: item.created_at ?? item.CreatedAt,
             expires_at: item.expires_at ?? item.ExpiresAt,
+            client_name: item.client_name ?? item.ClientName ?? null, // ✅ NOUVEAU
+            short_code:  item.short_code  ?? item.ShortCode  ?? null, // ✅ NOUVEAU
           }))
           .filter((session) => session.id != null);
 
@@ -168,7 +172,6 @@ export default function SessionsPage() {
     { key: 'past', label: 'Passées', count: stats.past },
   ];
 
-  // ✅ SPINNER (comme la page Statistiques)
   if (loading) {
     return (
       <Layout>
@@ -278,6 +281,18 @@ export default function SessionsPage() {
                     {profiles[session.hotspot_id] || `Forfait #${session.hotspot_id}`}
                   </p>
 
+                  {/* ✅ NOUVEAU — nom du client */}
+                  {session.client_name && (
+                    <p className="mt-1 truncate text-xs text-amber-400/80">
+                      Client : {session.client_name}
+                      {session.short_code && (
+                        <span className="ml-2 font-mono text-[10px] text-neutral-500">
+                          · {session.short_code}
+                        </span>
+                      )}
+                    </p>
+                  )}
+
                   {isActive ? (
                     <div className="mt-4">
                       <div className="mb-1.5 flex items-center justify-between text-xs">
@@ -308,7 +323,9 @@ export default function SessionsPage() {
 
                   <div className="mt-4 divide-y divide-neutral-800/60 border-t border-neutral-800/60">
                     <DetailRow label="MAC" value={session.mac_address} mono />
-                    {session.ip_address && <DetailRow label="IP" value={session.ip_address} mono />}
+                    {session.short_code && (
+                      <DetailRow label="Code" value={session.short_code} mono />
+                    )}
                     <DetailRow label="Début" value={formatDate(session.created_at)} />
                     <DetailRow label="Fin" value={formatDate(session.expires_at)} />
                   </div>
