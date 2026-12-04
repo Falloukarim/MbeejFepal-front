@@ -1,69 +1,73 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-import Link from 'next/link';
+import { useState, useEffect, useCallback } from 'react';
 import Layout from '@/components/layout/Layout';
 import { getUsers, updateUserRole, type User } from '@/lib/api';
 import toast from 'react-hot-toast';
-import { ShieldCheck } from 'lucide-react';
+import { Shield, User as UserIcon, Wrench, Loader2 } from 'lucide-react';
+
+const ROLE_BADGE: Record<
+  User['role'],
+  { label: string; color: string; Icon: typeof Shield }
+> = {
+  ADMIN: {
+    label: 'Admin',
+    color: 'bg-orange-500/15 border-orange-500/30 text-orange-400',
+    Icon: Shield,
+  },
+  USER: {
+    label: 'Utilisateur',
+    color: 'bg-neutral-500/15 border-neutral-500/30 text-neutral-300',
+    Icon: UserIcon,
+  },
+  TECHNICIAN: {
+    label: 'Technicien',
+    color: 'bg-blue-500/15 border-blue-500/30 text-blue-400',
+    Icon: Wrench,
+  },
+};
 
 export default function AdminUsersPage() {
   const [users, setUsers] = useState<User[]>([]);
   const [loading, setLoading] = useState(true);
+  const [busyId, setBusyId] = useState<string | null>(null);
 
-  useEffect(() => {
-    loadUsers();
-  }, []);
-
-  const loadUsers = async () => {
+  const loadUsers = useCallback(async () => {
     try {
       const data = await getUsers();
-      console.log('📦 Données utilisateurs brutes:', JSON.stringify(data, null, 2));
-
-      // Transformation robuste des données du backend
-      const adaptedUsers: User[] = Array.isArray(data)
-        ? data
-            .map((item: any) => {
-              console.log('🔄 Transformation item:', item);
-
-              return {
-                id: item.ID || item.id || '',
-                name: item.Name || item.name || 'Nom non défini',
-                email: item.Email || item.email || 'Email non défini',
-                phone: item.Phone || item.phone || 'Téléphone non défini',
-                role: (item.Role || item.role || 'USER') as 'ADMIN' | 'USER',
-                is_active: item.IsActive !== undefined ? item.IsActive : (item.is_active || false),
-                created_at: item.CreatedAt || item.created_at || new Date().toISOString(),
-              };
-            })
-            .filter((user) => user.id) // Ne garder que ceux avec un ID valide
-        : [];
-
-      console.log('✅ Utilisateurs après transformation:', adaptedUsers);
-      setUsers(adaptedUsers);
-
-      if (adaptedUsers.length === 0) {
-        toast('Aucun utilisateur trouvé', { icon: 'ℹ️' });
-      }
-    } catch (error) {
-      console.error('❌ Erreur chargement utilisateurs:', error);
-      toast.error('Erreur lors du chargement des utilisateurs');
+      setUsers(Array.isArray(data) ? data : []);
+    } catch {
+      toast.error('Erreur chargement utilisateurs');
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
-  const handleRoleChange = async (userId: string, currentRole: 'ADMIN' | 'USER') => {
-    const newRole = currentRole === 'ADMIN' ? 'USER' : 'ADMIN';
-    if (!confirm(`Voulez-vous vraiment changer le rôle de cet utilisateur en ${newRole} ?`)) return;
+  useEffect(() => {
+    loadUsers();
+  }, [loadUsers]);
 
+  // ✅ Type strict : uniquement ADMIN | USER (aligné sur le backend)
+  const handleRoleChange = async (
+    userId: string,
+    currentRole: 'ADMIN' | 'USER'
+  ) => {
+    const newRole: 'ADMIN' | 'USER' = currentRole === 'ADMIN' ? 'USER' : 'ADMIN';
+    const label = newRole === 'ADMIN' ? 'administrateur' : 'utilisateur';
+
+    if (!confirm(`Changer le rôle de cet utilisateur en ${label} ?`)) return;
+
+    setBusyId(userId);
     try {
       await updateUserRole(userId, newRole);
-      toast.success('Rôle mis à jour avec succès');
-      loadUsers();
-    } catch (error) {
-      console.error('❌ Erreur mise à jour rôle:', error);
-      toast.error('Erreur lors de la mise à jour du rôle');
+      toast.success(`Rôle mis à jour : ${label}`);
+      await loadUsers();
+    } catch (error: any) {
+      const data = error?.response?.data;
+      const msg = typeof data === 'string' ? data : data?.message || null;
+      toast.error(msg || 'Erreur lors du changement de rôle');
+    } finally {
+      setBusyId(null);
     }
   };
 
@@ -71,7 +75,7 @@ export default function AdminUsersPage() {
     return (
       <Layout>
         <div className="flex items-center justify-center h-64">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-amber-500"></div>
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-amber-500" />
         </div>
       </Layout>
     );
@@ -79,95 +83,98 @@ export default function AdminUsersPage() {
 
   return (
     <Layout>
-      <div className="mb-8">
-        <h1 className="text-3xl font-bold text-gray-900">Gestion des utilisateurs</h1>
-        <p className="text-gray-600 mt-2">Administration des comptes</p>
+      <div className="max-w-6xl mx-auto px-4 pt-4 pb-10">
+        <header className="mb-6">
+          <p className="text-[11px] font-semibold uppercase tracking-wider text-amber-500">
+            Administration
+          </p>
+          <h1 className="mt-1 text-2xl font-bold text-white sm:text-3xl">
+            Utilisateurs
+          </h1>
+          <p className="mt-1 text-sm text-neutral-400">
+            {users.length} utilisateur{users.length > 1 ? 's' : ''} sur la plateforme
+          </p>
+        </header>
 
-        <Link
-          href="/admin/revenues"
-          className="mt-4 inline-flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-sm font-semibold text-emerald-700 transition-colors hover:bg-emerald-100"
+        <div className="rounded-2xl border border-white/10 bg-[#111] overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="min-w-full text-sm">
+              <thead className="bg-white/[0.03] text-xs uppercase tracking-wider text-neutral-500">
+                <tr>
+                  <th className="px-5 py-3 text-left">Nom</th>
+                  <th className="px-5 py-3 text-left">Email</th>
+                  <th className="px-5 py-3 text-left">Téléphone</th>
+                  <th className="px-5 py-3 text-left">Rôle</th>
+                  <th className="px-5 py-3 text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {users.map((user) => {
+  const badge = ROLE_BADGE[user.role];
+  const BadgeIcon = badge.Icon;
+  const isBusy = busyId === user.id;
+
+  // ✅ Narrowing via ternaire typé
+  const roleForUpdate: 'ADMIN' | 'USER' | null =
+    user.role === 'ADMIN' || user.role === 'USER' ? user.role : null;
+
+  return (
+    <tr
+      key={user.id}
+      className="border-t border-white/5 hover:bg-white/[0.02]"
+    >
+      <td className="px-5 py-4 font-medium text-white">
+        {user.name}
+      </td>
+      <td className="px-5 py-4 text-neutral-400">{user.email}</td>
+      <td className="px-5 py-4 text-neutral-400">{user.phone}</td>
+      <td className="px-5 py-4">
+        <span
+          className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-semibold ${badge.color}`}
         >
-          <ShieldCheck className="h-5 w-5" />
-          Revenus &amp; Trésorerie
-        </Link>
-      </div>
-
-      <div className="bg-white/80 backdrop-blur-sm border border-gray-200 rounded-2xl shadow-xl overflow-hidden">
-        <div className="px-6 py-4 border-b border-gray-200 bg-gradient-to-r from-gray-50 to-white">
-          <h2 className="text-xl font-semibold text-gray-900">Liste des utilisateurs</h2>
-        </div>
-
-        <div className="overflow-x-auto">
-          <table className="min-w-full divide-y divide-gray-200">
-            <thead className="bg-gray-50">
-              <tr>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Nom</th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Email</th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Téléphone</th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Rôle</th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Statut</th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="bg-white divide-y divide-gray-200">
-              {users.map((user, index) => {
-                // Générer une clé unique
-                const key = user?.id ? `user-${user.id}` : `user-index-${index}`;
-
-                return (
-                  <tr key={key} className="hover:bg-gray-50 transition-colors">
-                    <td className="px-6 py-4 whitespace-nowrap">
-                      <div className="text-sm font-medium text-gray-900">{user.name}</div>
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap">
-                      <div className="text-sm text-gray-500">{user.email}</div>
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap">
-                      <div className="text-sm text-gray-500">{user.phone}</div>
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap">
-                      <span
-                        className={`px-2 py-1 text-xs font-semibold rounded-full ${
-                          user.role === 'ADMIN' ? 'bg-purple-100 text-purple-800' : 'bg-gray-100 text-gray-800'
-                        }`}
-                      >
-                        {user.role}
-                      </span>
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap">
-                      <span
-                        className={`px-2 py-1 text-xs font-semibold rounded-full ${
-                          user.is_active ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'
-                        }`}
-                      >
-                        {user.is_active ? 'Actif' : 'Inactif'}
-                      </span>
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap">
-                      {user.id ? (
-                        <button
-                          onClick={() => handleRoleChange(user.id, user.role)}
-                          className="text-amber-600 hover:text-amber-700 font-medium text-sm transition-colors"
-                        >
-                          Changer le rôle
-                        </button>
-                      ) : (
-                        <span className="text-gray-400 text-sm">ID invalide</span>
-                      )}
+          <BadgeIcon className="w-3 h-3" />
+          {badge.label}
+        </span>
+      </td>
+      <td className="px-5 py-4 text-right">
+        {roleForUpdate ? (
+          <button
+            onClick={() => handleRoleChange(user.id, roleForUpdate)}
+            disabled={isBusy}
+            className="inline-flex items-center gap-1.5 text-sm font-medium text-amber-500 hover:text-amber-400 transition disabled:opacity-50"
+          >
+            {isBusy ? (
+              <>
+                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                Mise à jour...
+              </>
+            ) : (
+              'Changer le rôle'
+            )}
+          </button>
+        ) : (
+          <span className="text-xs italic text-neutral-500">
+            Géré via Techniciens
+          </span>
+        )}
+      </td>
+    </tr>
+  );
+})}
+                {users.length === 0 && (
+                  <tr>
+                    <td
+                      colSpan={5}
+                      className="px-5 py-10 text-center text-sm text-neutral-500"
+                    >
+                      Aucun utilisateur
                     </td>
                   </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-
-        {users.length === 0 && (
-          <div className="px-6 py-12 text-center text-gray-500">
-            <p className="text-lg">📭 Aucun utilisateur trouvé</p>
-            <p className="text-sm mt-2">Les utilisateurs apparaîtront ici une fois inscrits.</p>
+                )}
+              </tbody>
+            </table>
           </div>
-        )}
+        </div>
       </div>
     </Layout>
   );

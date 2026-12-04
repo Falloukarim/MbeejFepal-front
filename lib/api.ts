@@ -365,10 +365,7 @@ export const getUsers = async () => {
   return response.data;
 };
 
-export const updateUserRole = async (
-  id: string,
-  role: 'ADMIN' | 'USER' | 'TECHNICIAN', 
-) => {
+export const updateUserRole = async (id: string, role: 'ADMIN' | 'USER') => {
   const response = await api.put<User>(`/admin/users/${id}/role`, { role });
   return response.data;
 };
