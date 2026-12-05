@@ -253,14 +253,12 @@ export default function PPPoEPage() {
 
   useEffect(() => {
     if (!selectedRouter) return;
-    // On repart de zéro pour la surveillance WAN quand on change de routeur
     setTrafficHistory([]);
     setWanStats([]);
     prevStatsRef.current = {};
     fetchData();
   }, [selectedRouter]);
 
-  // Polling WAN (uniquement quand la surveillance est visible)
   useEffect(() => {
     let interval: ReturnType<typeof setInterval> | undefined;
     if (activeTab === 'wan' && wanView === 'monitor' && selectedRouter) {
@@ -362,7 +360,8 @@ export default function PPPoEPage() {
     e.preventDefault(); setIsSubmitting(true);
     try {
       await api.post(`/api/pppoe/setup-loadbalancing/${selectedRouter}`, {
-        wans, lan_interfaces: ['bridge-lan', 'vlan-pppoe', 'vlan-hotspot'],
+        wans, 
+        lan_interfaces: [], // ✅ Le backend auto-détecte les interfaces LAN
       });
       toast.success('Load Balancing activé !');
     } catch (e: any) { toast.error(e.response?.data || 'Erreur Load Balancing'); } finally { setIsSubmitting(false); }
@@ -814,7 +813,11 @@ export default function PPPoEPage() {
 
             {wanView === 'config' && (
               <FormCard icon={<Globe className="w-6 h-6" />} title="Configuration Multi-WAN" subtitle="Gérez vos lignes WAN et leurs poids.">
-                <Notice>Répartissez le trafic Internet sur plusieurs lignes (ex: Starlink). Si une ligne tombe, le trafic bascule automatiquement sur les autres.</Notice>
+                <Notice>
+                  Répartissez le trafic Internet sur plusieurs lignes (ex: Starlink). 
+                  <br/><br/>
+                  ✅ <strong>Les interfaces LAN (mbeej-bridge ou VLANs) sont automatiquement détectées</strong> par le système pour appliquer les règles de Load Balancing.
+                </Notice>
                 <form onSubmit={handleSetupLoadBalancing} className="space-y-3">
                   {wans.map((wan, index) => (
                     <div key={index} className="pppoe-rise rounded-2xl bg-white/5 border border-white/10 p-4">
