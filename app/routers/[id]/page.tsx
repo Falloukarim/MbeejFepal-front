@@ -695,7 +695,7 @@ export default function RouterDetailPage() {
           </div>
 
           <Panel className="h-fit p-6">
-            <h3 className="mb-4 flex items-center gap-2 text-lg font-semibold text-white"><Gauge className="h-5 w-5 text-amber-500" /> Consommation du jour</h3>
+            <h3 className="mb-4 flex items-center gap-2 text-lg font-semibold text-white"><Gauge className="h-5 w-5 text-amber-500" /> Consommation </h3>
             <QuotaWidget routerId={routerData.id} />
           </Panel>
         </div>

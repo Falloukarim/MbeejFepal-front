@@ -42,6 +42,9 @@ export interface QuotaStatus {
   percent: number;
   is_blocked: boolean;
   date: string;
+  monthly_used_gb: number;
+  monthly_bytes: number;
+  month_label: string;
 }
 
 export const getQuotaStatus = async (routerId: number): Promise<QuotaStatus> => {

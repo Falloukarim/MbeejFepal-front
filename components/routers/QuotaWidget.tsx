@@ -2,109 +2,95 @@
 
 import { useEffect, useState } from 'react';
 import { getQuotaStatus, type QuotaStatus } from '@/lib/api';
-import { Gauge, AlertTriangle, CheckCircle2, RefreshCw } from 'lucide-react';
+import { Infinity as InfinityIcon, Calendar } from 'lucide-react';
 
 export function QuotaWidget({ routerId }: { routerId: number }) {
-  const [status, setStatus] = useState<QuotaStatus | null>(null);
+  const [quota, setQuota] = useState<QuotaStatus | null>(null);
   const [loading, setLoading] = useState(true);
-  const [lastUpdate, setLastUpdate] = useState<Date | null>(null);
 
   useEffect(() => {
-    let isMounted = true;
-
+    let cancelled = false;
     const fetchQuota = async () => {
       try {
         const data = await getQuotaStatus(routerId);
-        if (isMounted) {
-          setStatus(data);
-          setLastUpdate(new Date());
-        }
-      } catch (err) {
-        console.error('Erreur quota:', err);
+        if (!cancelled) setQuota(data);
+      } catch {
+        // silencieux
       } finally {
-        if (isMounted) setLoading(false);
+        if (!cancelled) setLoading(false);
       }
     };
-
     fetchQuota();
-    const interval = setInterval(fetchQuota, 30000); // 30 secondes
+    const t = setInterval(fetchQuota, 60_000);
     return () => {
-      isMounted = false;
-      clearInterval(interval);
+      cancelled = true;
+      clearInterval(t);
     };
   }, [routerId]);
 
   if (loading) {
-    return (
-      <div className="p-4 bg-white/5 rounded-xl border border-white/5 animate-pulse">
-        <div className="h-4 bg-white/10 rounded w-1/2 mb-3" />
-        <div className="h-8 bg-white/10 rounded w-2/3 mb-2" />
-        <div className="h-2 bg-white/10 rounded w-full" />
-      </div>
-    );
+    return <div className="h-32 animate-pulse rounded-xl bg-white/5" />;
+  }
+  if (!quota) {
+    return <p className="text-sm text-neutral-500">Indisponible</p>;
   }
 
-  if (!status || status.daily_quota_gb <= 0) {
-    return (
-      <div className="p-4 bg-white/5 rounded-xl border border-white/5">
-        <div className="flex items-center gap-2 mb-2">
-          <Gauge className="w-4 h-4 text-amber-500" />
-          <p className="text-sm font-bold text-white">Quota journalier</p>
-        </div>
-        <p className="text-xs text-gray-500">
-          Quota illimité. Définissez une limite dans le formulaire ci-contre.
-        </p>
-      </div>
-    );
-  }
-
-  const barColor =
-    status.is_blocked ? 'bg-red-500' :
-    status.percent < 70 ? 'bg-emerald-500' :
-    status.percent < 90 ? 'bg-amber-500' : 'bg-red-500';
+  const dailyUnlimited = quota.daily_quota_gb === 0;
+  const dailyPercent = Math.min(100, quota.percent);
 
   return (
-    <div className="p-4 bg-white/5 rounded-xl border border-white/5">
-      <div className="flex items-center justify-between mb-3">
-        <div className="flex items-center gap-2">
-          <Gauge className="w-4 h-4 text-amber-500" />
-          <p className="text-sm font-bold text-white">Quota journalier</p>
+    <div className="space-y-5">
+      {/* ─── AUJOURD'HUI ─── */}
+      <div>
+        <div className="mb-1.5 flex items-center justify-between">
+          <span className="text-xs font-semibold uppercase tracking-wider text-neutral-500">
+            Aujourd'hui
+          </span>
+          {dailyUnlimited ? (
+            <span className="inline-flex items-center gap-1 text-xs font-semibold text-green-400">
+              <InfinityIcon className="h-3.5 w-3.5" /> Illimité
+            </span>
+          ) : (
+            <span
+              className={`text-sm font-bold tabular-nums ${
+                quota.is_blocked ? 'text-red-400' : 'text-white'
+              }`}
+            >
+              {quota.used_gb.toFixed(2)} / {quota.daily_quota_gb} Go
+            </span>
+          )}
         </div>
-        {status.is_blocked ? (
-          <span className="flex items-center gap-1 text-[9px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-full bg-red-500/15 text-red-400 border border-red-500/30">
-            <AlertTriangle className="w-3 h-3" /> Bloqué
+
+        <div className="h-2 overflow-hidden rounded-full bg-neutral-800">
+          <div
+            className={`h-full rounded-full transition-all duration-500 ${
+              quota.is_blocked ? 'bg-red-500' : 'bg-amber-500'
+            }`}
+            style={{ width: `${dailyUnlimited ? 0 : dailyPercent}%` }}
+          />
+        </div>
+
+        <div className="mt-1.5 flex justify-between text-[11px] text-neutral-500">
+          <span>{quota.date}</span>
+          {!dailyUnlimited && <span>{quota.percent.toFixed(0)}%</span>}
+        </div>
+      </div>
+
+      {/* ─── CE MOIS ─── */}
+      <div className="border-t border-neutral-800/60 pt-4">
+        <div className="flex items-center justify-between">
+          <span className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-neutral-500">
+            <Calendar className="h-3.5 w-3.5" />
+            {quota.month_label}
           </span>
-        ) : (
-          <span className="flex items-center gap-1 text-[9px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-full bg-green-500/15 text-green-400 border border-green-500/30">
-            <CheckCircle2 className="w-3 h-3" /> Actif
+          <span className="text-base font-bold tabular-nums text-white">
+            {quota.monthly_used_gb.toFixed(2)} Go
           </span>
-        )}
+        </div>
+        <p className="mt-1 text-[11px] text-neutral-500">
+          Consommation cumulée ce mois-ci
+        </p>
       </div>
-
-      <div className="flex items-baseline justify-between mb-2">
-        <span className="text-2xl font-black text-white tabular-nums">
-          {status.used_gb.toFixed(2)}
-          <span className="text-sm text-gray-400 font-medium ml-1">Go</span>
-        </span>
-        <span className="text-xs text-gray-400">sur {status.daily_quota_gb} Go</span>
-      </div>
-
-      <div className="w-full h-2 rounded-full bg-white/10 overflow-hidden">
-        <div
-          className={`h-full ${barColor} transition-all duration-500 rounded-full`}
-          style={{ width: `${Math.min(status.percent, 100)}%` }}
-        />
-      </div>
-
-      <div className="flex justify-between items-center mt-2 text-[10px] text-gray-500">
-        <span>{status.percent.toFixed(0)}% consommé</span>
-        <span className="flex items-center gap-1">
-          <RefreshCw className="w-2.5 h-2.5" />
-          {lastUpdate?.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}
-        </span>
-      </div>
-
-      <p className="text-[10px] text-gray-600 mt-2 italic">Reset automatique à minuit</p>
     </div>
   );
 }
