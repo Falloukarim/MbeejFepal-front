@@ -71,6 +71,11 @@ export function QuotaWidget({ routerId }: { routerId: number }) {
         </div>
 
         <div className="mt-1.5 flex justify-between text-[11px] text-neutral-500">
+          {quota.is_blocked && (
+  <div className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-red-500/15 border border-red-500/30 px-2.5 py-1 text-[11px] font-semibold text-red-400">
+    🔒 Internet coupé — quota dépassé
+  </div>
+)}
           <span>{quota.date}</span>
           {!dailyUnlimited && <span>{quota.percent.toFixed(0)}%</span>}
         </div>
