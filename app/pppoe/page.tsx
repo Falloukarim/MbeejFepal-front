@@ -29,6 +29,9 @@ type StatusKey = 'active' | 'suspended' | 'expired';
 type WanView = 'monitor' | 'config';
 
 const inputCls = 'w-full bg-white/5 border border-white/10 text-white placeholder-gray-500 p-3.5 rounded-2xl outline-none focus:ring-2 focus:ring-amber-500 transition-all';
+// Les listes déroulantes natives ignorent bg-white/5 : on force le thème sombre du navigateur + des options lisibles.
+const selectCls = `${inputCls} [color-scheme:dark] bg-[#0f172a] cursor-pointer`;
+const optionCls = 'bg-[#0f172a] text-white';
 const primaryBtn = 'w-full h-14 bg-gradient-to-r from-amber-500 to-orange-600 text-white font-bold rounded-2xl shadow-xl shadow-amber-600/25 transition-all active:scale-[0.98] disabled:opacity-50 disabled:active:scale-100';
 
 // ───────── Navigation (2 niveaux) ─────────
@@ -687,9 +690,9 @@ export default function PPPoEPage() {
                 <Field label="Port physique (ex: ether5)"><input value={cfgPort} onChange={e => setCfgPort(e.target.value)} className={inputCls} required /></Field>
                 <Field label="Nom du service"><input value={cfgService} onChange={e => setCfgService(e.target.value)} className={inputCls} required /></Field>
                 <Field label="Interface d'écoute PPPoE" className="sm:col-span-2">
-                  <select value={cfgInterface} onChange={e => setCfgInterface(e.target.value)} className={inputCls}>
-                    <option value="bridge_pppoe">bridge_pppoe (Mode Simple / Sans VLAN)</option>
-                    <option value="vlan-pppoe">vlan-pppoe (Mode Trunk / Avec VLAN)</option>
+                  <select value={cfgInterface} onChange={e => setCfgInterface(e.target.value)} className={selectCls}>
+                    <option className={optionCls} value="bridge_pppoe">bridge_pppoe (Mode Simple / Sans VLAN)</option>
+                    <option className={optionCls} value="vlan-pppoe">vlan-pppoe (Mode Trunk / Avec VLAN)</option>
                   </select>
                 </Field>
               </FieldGroup>
@@ -729,12 +732,12 @@ export default function PPPoEPage() {
                           <Field label="Nom"><input value={vlan.name} onChange={e => updateVlan(index, { name: e.target.value })} className={inputCls} required /></Field>
                           <Field label="ID VLAN (1-4094)"><input type="number" value={vlan.vlan_id} onChange={e => updateVlan(index, { vlan_id: Number(e.target.value) })} className={inputCls} required /></Field>
                           <Field label="Rôle">
-                            <select value={vlan.role} onChange={e => updateVlan(index, { role: e.target.value })} className={inputCls}>
-                              <option value="pppoe">PPPoE (Résidentiel)</option>
-                              <option value="hotspot">Hotspot (Wi-Fi)</option>
-                              <option value="guest">Invité</option>
-                              <option value="camera">Caméras</option>
-                              <option value="custom">Autre</option>
+                            <select value={vlan.role} onChange={e => updateVlan(index, { role: e.target.value })} className={selectCls}>
+                              <option className={optionCls} value="pppoe">PPPoE (Résidentiel)</option>
+                              <option className={optionCls} value="hotspot">Hotspot (Wi-Fi)</option>
+                              <option className={optionCls} value="guest">Invité</option>
+                              <option className={optionCls} value="camera">Caméras</option>
+                              <option className={optionCls} value="custom">Autre</option>
                             </select>
                           </Field>
                           <Field label="Adresse IP"><input value={vlan.ip_address} onChange={e => updateVlan(index, { ip_address: e.target.value })} className={inputCls} required /></Field>
