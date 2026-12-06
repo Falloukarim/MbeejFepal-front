@@ -10,6 +10,7 @@ import {
   Network, Settings, UserPlus, X, Copy, Check, Power, PowerOff, Trash2, Tag, Wifi,
   MessageCircle, Phone, Calendar, Clock, Users, Globe, Layers, Plus, Info, Router as RouterIcon,
   Activity, ArrowDown, ArrowUp, Search, UserCheck, UserX, PauseCircle, Gauge, SlidersHorizontal,
+  BookOpen, Terminal,
 } from 'lucide-react';
 import { VlanDiagram, CompactCtx } from '@/components/network/NetworkDiagrams';
 import { AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from 'recharts';
@@ -170,6 +171,32 @@ function LoadingSpinner({ message }: { message?: string }) {
   );
 }
 
+// ✅ NOUVEAU : Composant pour afficher une commande avec bouton copier
+function CommandBlock({ cmd }: { cmd: string }) {
+  const [copied, setCopied] = useState(false);
+
+  const copy = () => {
+    navigator.clipboard.writeText(cmd).then(() => {
+      setCopied(true);
+      toast.success('Commande copiée !');
+      setTimeout(() => setCopied(false), 2000);
+    });
+  };
+
+  return (
+    <div className="relative group rounded-xl bg-black/60 border border-white/10 p-3 pr-12 font-mono text-[11px] text-green-400 overflow-x-auto">
+      <pre className="whitespace-pre-wrap break-all">{cmd}</pre>
+      <button
+        onClick={copy}
+        className={`absolute top-2 right-2 w-8 h-8 flex items-center justify-center rounded-lg transition-all ${copied ? 'bg-green-500/20 text-green-400' : 'bg-white/10 text-gray-400 hover:bg-white/20 hover:text-white'}`}
+        aria-label="Copier la commande"
+      >
+        {copied ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
+      </button>
+    </div>
+  );
+}
+
 // ───────── Helpers ─────────
 const statusOf = (u: User): { key: StatusKey; label: string; cls: string } => {
   const expired = u.expires_at ? new Date(u.expires_at).getTime() < Date.now() : false;
@@ -196,6 +223,7 @@ export default function PPPoEPage() {
 
   const [isUserModalOpen, setIsUserModalOpen] = useState(false);
   const [isProfileModalOpen, setIsProfileModalOpen] = useState(false);
+  const [isWanHelpOpen, setIsWanHelpOpen] = useState(false); // ✅ NOUVEAU
   const [copiedId, setCopiedId] = useState<number | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -361,7 +389,7 @@ export default function PPPoEPage() {
     try {
       await api.post(`/api/pppoe/setup-loadbalancing/${selectedRouter}`, {
         wans, 
-        lan_interfaces: [], // ✅ Le backend auto-détecte les interfaces LAN
+        lan_interfaces: [],
       });
       toast.success('Load Balancing activé !');
     } catch (e: any) { toast.error(e.response?.data || 'Erreur Load Balancing'); } finally { setIsSubmitting(false); }
@@ -504,7 +532,6 @@ export default function PPPoEPage() {
         {/* ═════ ABONNÉS ═════ */}
         {activeTab === 'users' && (
           <>
-            {/* Statistiques / filtres rapides */}
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 mb-4">
               <StatCard icon={<Users className="w-3.5 h-3.5" />} label="Total" value={users.length} active={statusFilter === 'all'} onClick={() => setStatusFilter('all')} />
               <StatCard icon={<UserCheck className="w-3.5 h-3.5" />} label="Actifs" value={counts.active} tone="green" active={statusFilter === 'active'} onClick={() => setStatusFilter(statusFilter === 'active' ? 'all' : 'active')} />
@@ -512,7 +539,6 @@ export default function PPPoEPage() {
               <StatCard icon={<UserX className="w-3.5 h-3.5" />} label="Expirés" value={counts.expired} tone="red" active={statusFilter === 'expired'} onClick={() => setStatusFilter(statusFilter === 'expired' ? 'all' : 'expired')} />
             </div>
 
-            {/* Recherche + action */}
             <div className="flex flex-col sm:flex-row gap-3 mb-5">
               <div className="relative flex-1">
                 <Search className="w-4 h-4 absolute left-4 top-1/2 -translate-y-1/2 text-gray-500" />
@@ -726,7 +752,6 @@ export default function PPPoEPage() {
               </FormCard>
             </div>
 
-            {/* Schéma du réseau, collé à côté du formulaire */}
             <aside className="lg:col-span-2 lg:sticky lg:top-4">
               <div className="pppoe-rise relative overflow-hidden rounded-3xl border border-white/10 bg-gradient-to-br from-gray-900 to-black shadow-xl">
                 <div className="absolute inset-0 opacity-60 bg-[linear-gradient(rgba(255,255,255,0.04)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,0.04)_1px,transparent_1px)] bg-[size:18px_18px]" />
@@ -744,7 +769,6 @@ export default function PPPoEPage() {
         {/* ═════ MULTI-WAN ═════ */}
         {activeTab === 'wan' && (
           <div className="space-y-4">
-            {/* Bascule Surveillance / Configuration */}
             <div className="grid grid-cols-2 gap-2 rounded-2xl bg-white/5 p-1 max-w-md">
               <button onClick={() => setWanView('monitor')} className={`flex items-center justify-center gap-2 py-2.5 rounded-xl text-sm font-bold transition-all ${wanView === 'monitor' ? 'bg-white text-black shadow' : 'text-gray-400 hover:text-white'}`}>
                 <Activity className="w-4 h-4" /> Surveillance
@@ -756,7 +780,6 @@ export default function PPPoEPage() {
 
             {wanView === 'monitor' && (
               <>
-                {/* Débit instantané */}
                 <div className="grid grid-cols-3 gap-2.5">
                   <StatCard icon={<ArrowDown className="w-3.5 h-3.5" />} label="Download" tone="amber" value={<>{lastPoint ? lastPoint.download.toFixed(1) : '—'}<span className="text-xs font-semibold ml-1">Mbps</span></>} />
                   <StatCard icon={<ArrowUp className="w-3.5 h-3.5" />} label="Upload" value={<>{lastPoint ? lastPoint.upload.toFixed(1) : '—'}<span className="text-xs font-semibold ml-1">Mbps</span></>} />
@@ -813,11 +836,22 @@ export default function PPPoEPage() {
 
             {wanView === 'config' && (
               <FormCard icon={<Globe className="w-6 h-6" />} title="Configuration Multi-WAN" subtitle="Gérez vos lignes WAN et leurs poids.">
-                <Notice>
-                  Répartissez le trafic Internet sur plusieurs lignes (ex: Starlink). 
-                  <br/><br/>
-                  ✅ <strong>Les interfaces LAN (mbeej-bridge ou VLANs) sont automatiquement détectées</strong> par le système pour appliquer les règles de Load Balancing.
-                </Notice>
+                {/* ✅ NOUVEAU : Bouton pour ouvrir la modale d'aide */}
+                <button
+                  type="button"
+                  onClick={() => setIsWanHelpOpen(true)}
+                  className="w-full mb-4 flex items-center gap-3 p-4 rounded-2xl border border-amber-500/30 bg-amber-500/5 hover:bg-amber-500/10 active:scale-[0.99] transition-all text-left"
+                >
+                  <div className="w-10 h-10 rounded-xl bg-amber-500/20 text-amber-400 flex items-center justify-center shrink-0">
+                    <BookOpen className="w-5 h-5" />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <p className="font-bold text-white text-sm">Comment configurer une 2ème WAN ?</p>
+                    <p className="text-xs text-gray-400 mt-0.5">Guide pas-à-pas avec commandes Winbox prêtes à copier</p>
+                  </div>
+                  <ArrowDown className="w-4 h-4 text-amber-400 shrink-0 -rotate-90" />
+                </button>
+
                 <form onSubmit={handleSetupLoadBalancing} className="space-y-3">
                   {wans.map((wan, index) => (
                     <div key={index} className="pppoe-rise rounded-2xl bg-white/5 border border-white/10 p-4">
@@ -884,6 +918,99 @@ export default function PPPoEPage() {
             {isSubmitting ? 'Génération...' : 'Générer les identifiants'}
           </button>
         </form>
+      </Sheet>
+
+      {/* ✅ NOUVEAU : Modale d'aide pour la configuration WAN */}
+      <Sheet open={isWanHelpOpen} onClose={() => setIsWanHelpOpen(false)} title="Configurer une 2ème WAN">
+        <div className="space-y-5 max-h-[70dvh] overflow-y-auto pr-1">
+          {/* Intro */}
+          <div className="rounded-2xl border border-amber-500/20 bg-amber-500/10 p-4">
+            <p className="text-sm text-amber-200 leading-relaxed">
+              Le Load Balancing nécessite <strong className="text-white">2 connexions Internet</strong> indépendantes (ex : Starlink + Orange 4G).
+              Vous allez configurer la 2ème WAN dans <strong className="text-white">Winbox</strong> en 3 minutes, puis activer le Load Balancing ici.
+            </p>
+          </div>
+
+          {/* Prérequis */}
+          <div>
+            <h3 className="text-xs font-extrabold uppercase tracking-widest text-gray-500 mb-2 flex items-center gap-2">
+              <span className="w-5 h-5 rounded-full bg-amber-500/20 text-amber-400 flex items-center justify-center text-[10px] font-black">1</span>
+              Prérequis
+            </h3>
+            <ul className="space-y-1.5 text-sm text-gray-300 ml-7 list-disc">
+              <li>Un câble Ethernet entre la 2ème box et un <strong className="text-white">port libre</strong> du routeur (ex : <code className="bg-white/10 px-1.5 py-0.5 rounded text-amber-300 text-xs">ether3</code>)</li>
+              <li>L'IP de la 2ème box (regardez sur la box : souvent <code className="bg-white/10 px-1.5 py-0.5 rounded text-amber-300 text-xs">192.168.1.1</code> ou <code className="bg-white/10 px-1.5 py-0.5 rounded text-amber-300 text-xs">192.168.2.1</code>)</li>
+            </ul>
+          </div>
+
+          {/* Étape 1 : Vérifier */}
+          <div>
+            <h3 className="text-xs font-extrabold uppercase tracking-widest text-gray-500 mb-2 flex items-center gap-2">
+              <span className="w-5 h-5 rounded-full bg-amber-500/20 text-amber-400 flex items-center justify-center text-[10px] font-black">2</span>
+              Vérifier les interfaces dans Winbox
+            </h3>
+            <p className="text-xs text-gray-400 mb-2 ml-7">Ouvrez Winbox → Terminal et tapez :</p>
+            <CommandBlock cmd="/interface print" />
+            <p className="text-xs text-gray-500 mt-2 ml-7">Note le nom exact de ton port libre (ex : <code className="bg-white/10 px-1 rounded text-amber-300">ether3</code>)</p>
+          </div>
+
+          {/* Étape 2 : Créer le bridge WAN */}
+          <div>
+            <h3 className="text-xs font-extrabold uppercase tracking-widest text-gray-500 mb-2 flex items-center gap-2">
+              <span className="w-5 h-5 rounded-full bg-amber-500/20 text-amber-400 flex items-center justify-center text-[10px] font-black">3</span>
+              Créer le bridge WAN
+            </h3>
+            <CommandBlock cmd={`/interface bridge add name=bridge-wan2 protocol-mode=none\n/interface bridge port remove [find interface=ether3]\n/interface bridge port add bridge=bridge-wan2 interface=ether3`} />
+            <p className="text-xs text-gray-500 mt-2 ml-7">⚠️ Remplace <code className="bg-white/10 px-1 rounded text-amber-300">ether3</code> par ton port libre</p>
+          </div>
+
+          {/* Étape 3 : Configurer IP */}
+          <div>
+            <h3 className="text-xs font-extrabold uppercase tracking-widest text-gray-500 mb-2 flex items-center gap-2">
+              <span className="w-5 h-5 rounded-full bg-amber-500/20 text-amber-400 flex items-center justify-center text-[10px] font-black">4</span>
+              Configurer l'IP
+            </h3>
+            <CommandBlock cmd={`/ip address add address=192.168.2.10/24 interface=bridge-wan2`} />
+            <p className="text-xs text-gray-500 mt-2 ml-7">Remplace <code className="bg-white/10 px-1 rounded text-amber-300">192.168.2.10/24</code> par une IP libre dans le réseau de la 2ème box</p>
+          </div>
+
+          {/* Étape 4 : Vérifier */}
+          <div>
+            <h3 className="text-xs font-extrabold uppercase tracking-widest text-gray-500 mb-2 flex items-center gap-2">
+              <span className="w-5 h-5 rounded-full bg-amber-500/20 text-amber-400 flex items-center justify-center text-[10px] font-black">5</span>
+              Vérifier
+            </h3>
+            <CommandBlock cmd={`/interface bridge print\n/ip address print\n/ping 192.168.2.1 count=3`} />
+            <p className="text-xs text-gray-500 mt-2 ml-7">Le ping doit réussir si la 2ème box est bien branchée</p>
+          </div>
+
+          {/* Étape 5 : Revenir à MbeejFepal */}
+          <div className="rounded-2xl border border-green-500/20 bg-green-500/5 p-4">
+            <p className="text-sm text-green-200 leading-relaxed">
+              <strong className="text-green-400 block mb-1">✅ Configuration terminée !</strong>
+              Revenez sur cette page, ajoutez une 2ème ligne WAN avec :
+              <br />• Interface : <code className="bg-white/10 px-1 rounded text-green-300">bridge-wan2</code>
+              <br />• Gateway : <code className="bg-white/10 px-1 rounded text-green-300">192.168.2.1</code> (l'IP de la 2ème box)
+              <br />• Poids : <code className="bg-white/10 px-1 rounded text-green-300">1</code>
+              <br />Puis cliquez sur "Activer le Load Balancing".
+            </p>
+          </div>
+
+          {/* Note de sécurité */}
+          <div className="rounded-2xl border border-red-500/20 bg-red-500/5 p-3 flex items-start gap-2">
+            <Info className="w-4 h-4 text-red-400 shrink-0 mt-0.5" />
+            <p className="text-xs text-red-200">
+              <strong>Attention :</strong> retirer un port du réseau LAN déconnecte temporairement les clients branchés dessus. Faites-le hors période de pointe.
+            </p>
+          </div>
+        </div>
+
+        <button
+          onClick={() => setIsWanHelpOpen(false)}
+          className={`${primaryBtn} mt-5`}
+        >
+          J'ai compris
+        </button>
       </Sheet>
     </Layout>
   );
