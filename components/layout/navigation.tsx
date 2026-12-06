@@ -35,7 +35,7 @@ export const primaryNav: NavItem[] = [
 // ───────── Outils secondaires ─────────
 export const secondaryNav: NavItem[] = [
   { name: 'Statistiques', short: 'Stats', href: '/statistics', icon: BarChart3, roles: ['USER', 'ADMIN'] },
-  { name: 'Clients PPPoE', short: 'PPPoE', href: '/pppoe', icon: Network },
+  { name: 'Reseaux avancés', short: 'PPPoE', href: '/pppoe', icon: Network },
   // ✅ Nouvelle page Techniciens (réservée au patron)
   { name: 'Techniciens', short: 'Équipe', href: '/technicians', icon: Users, roles: ['USER', 'ADMIN'] },
 ];
